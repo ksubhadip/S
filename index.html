@@ -1,0 +1,535 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import { 
+  Plus, 
+  MapPin, 
+  Calendar, 
+  Clock, 
+  User, 
+  Stethoscope, 
+  CreditCard,
+  ChevronDown,
+  Search,
+  ExternalLink,
+  LogOut,
+  Lock,
+  Mail,
+  Loader2
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+// Types
+interface UserData {
+  id: number;
+  email: string;
+  name: string;
+  age: number;
+  gender: string;
+}
+
+interface Appointment {
+  id: string;
+  patient: string;
+  doctor: string;
+  date: string;
+  time: string;
+  fee: string;
+  location: string;
+  status: 'Paid' | 'Pending';
+}
+
+const SPECIALIZATIONS = [
+  "General Medicine",
+  "Cardiology",
+  "Neurology",
+  "Orthopedics",
+  "Pediatrics",
+  "Gynecology & Obstetrics",
+  "Ophthalmology",
+  "ENT",
+  "Psychiatry",
+  "Oncology",
+  "Dermatology",
+  "Nephrology",
+  "Pulmonology",
+  "Endocrinology",
+  "General Surgery"
+];
+
+const REGION_DATA: Record<string, string[]> = {
+  "Andhra Pradesh": ["Tirupati", "Araku Valley", "Vijayawada", "Borra Caves"],
+  "Arunachal Pradesh": ["Tawang", "Ziro Valley", "Bomdila", "Sela Pass"],
+  "Assam": ["Kaziranga", "Majuli", "Sivasagar", "Manas NP"],
+  "Bihar": ["Bodh Gaya", "Nalanda", "Rajgir", "Vaishali"],
+  "Chhattisgarh": ["Chitrakoot Falls", "Sirpur", "Bhoramdeo", "Barnawapara"],
+  "Goa": ["Baga Beach", "Calangute", "Dudhsagar Falls", "Fort Aguada"],
+  "Gujarat": ["Somnath", "Dwarka", "Gir NP", "Rann of Kutch"],
+  "Haryana": ["Kurukshetra", "Pinjore Gardens", "Morni Hills", "Sultanpur NP"],
+  "Himachal Pradesh": ["Manali", "Dharamshala", "Kasol", "Rohtang Pass"],
+  "Jharkhand": ["Hundru Falls", "Betla NP", "Dassam Falls", "Netarhat"],
+  "Karnataka": ["Mysore", "Hampi", "Coorg", "Jog Falls"],
+  "Kerala": ["Munnar", "Alleppey", "Wayanad", "Kochi"],
+  "Madhya Pradesh": ["Khajuraho", "Gwalior", "Sanchi", "Kanha NP"],
+  "Maharashtra": ["Pune", "Lonavala", "Ajanta", "Ellora"],
+  "Manipur": ["Loktak Lake", "Khongjom", "Andro", "Ukhrul"],
+  "Meghalaya": ["Shillong", "Cherrapunji", "Dawki", "Mawlynnong", "Umiam Lake"],
+  "Mizoram": ["Vantawng Falls", "Reiek", "Phawngpui", "Champhai"],
+  "Nagaland": ["DzÃ¼kou Valley", "Khonoma", "Kisama", "Mt. Japfu"],
+  "Odisha": ["Puri", "Konark", "Chilika Lake", "Cuttack"],
+  "Punjab": ["Amritsar", "Patiala", "Ludhiana", "Anandpur Sahib"],
+  "Rajasthan": ["Udaipur", "Jaisalmer", "Pushkar", "Jodhpur"],
+  "Sikkim": ["Pelling", "Nathula", "Tsomgo Lake", "Ravangla"],
+  "Tamil Nadu": ["Madurai", "Ooty", "Kodaikanal", "Mahabalipuram"],
+  "Telangana": ["Warangal", "Karimnagar", "Nizamabad", "Nagarjuna Sagar"],
+  "Tripura": ["Udaipur", "Neermahal", "Jampui Hills", "Unakoti"],
+  "Uttar Pradesh": ["Agra", "Varanasi", "Mathura", "Ayodhya"],
+  "Uttarakhand": ["Nainital", "Rishikesh", "Haridwar", "Mussoorie"],
+  "West Bengal": ["Kolkata", "Darjeeling", "Sundarbans", "Digha", "Kalimpong"],
+  "Andaman & Nicobar Islands": ["Havelock", "Neil Island", "Ross Island", "Radhanagar Beach"],
+  "Chandigarh": ["Rock Garden", "Sukhna Lake", "Rose Garden", "Leisure Valley"],
+  "Dadra & Nagar Haveli and Daman & Diu": ["Diu Fort", "Jampore Beach", "Silvassa", "St. Paulâ€™s Church"],
+  "Delhi": ["Red Fort", "Qutub Minar", "Lotus Temple", "Akshardham"],
+  "Jammu & Kashmir": ["Gulmarg", "Pahalgam", "Sonamarg", "Vaishno Devi"],
+  "Ladakh": ["Pangong Lake", "Nubra Valley", "Tso Moriri", "Khardung La"],
+  "Lakshadweep": ["Agatti", "Bangaram", "Minicoy", "Kadmat"],
+  "Puducherry": ["Auroville", "Paradise Beach", "Promenade", "Serenity"]
+};
+
+const DOCTOR_NAMES = ["Sharma", "Verma", "Gupta", "Malhotra", "Iyer", "Reddy", "Patel", "Khan", "Singh", "Das", "Joshi", "Kulkarni", "Nair", "Bose", "Chatterjee"];
+const FIRST_NAMES = ["Aarav", "Aditi", "Arjun", "Ananya", "Ishaan", "Kavya", "Rohan", "Sanya", "Vihaan", "Zoya", "Rahul", "Priya", "Vikram", "Neha", "Amit"];
+const DEGREES = ["MBBS, MD", "MBBS, MS", "MBBS, DNB", "MD, DM", "MS, MCh"];
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+interface Doctor {
+  id: string;
+  name: string;
+  degree: string;
+  cv: string;
+  timings: string;
+  day: string;
+  location: string;
+  address: string;
+  fee: string;
+  bookingLimit: number;
+}
+
+const AuthModal = ({ isOpen, onClose, onAuthSuccess }: { isOpen: boolean, onClose: () => void, onAuthSuccess: (user: UserData, token: string) => void }) => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    name: '',
+    age: '',
+    gender: ''
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    const endpoint = isLogin ? '/api/auth/login' : '/api/auth/signup';
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      const data = await response.json();
+      if (response.ok) {
+        onAuthSuccess(data.user, data.token);
+        onClose();
+      } else {
+        setError(data.error || 'Authentication failed');
+      }
+    } catch (err) {
+      setError('Connection error. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden"
+      >
+        <div className="p-8 md:p-12">
+          <div className="text-center space-y-2 mb-8">
+            <h2 className="text-3xl font-display font-bold text-slate-900">
+              {isLogin ? 'Welcome Back' : 'Create Account'}
+            </h2>
+            <p className="text-slate-500 font-light">
+              {isLogin ? 'Log in to manage your appointments' : 'Join our healthcare network today'}
+            </p>
+          </div>
+
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 text-red-600 text-sm rounded-2xl border border-red-100 font-medium">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <>
+                <div className="relative">
+                  <User className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
+                  <input 
+                    type="text" 
+                    placeholder="Full Name"
+                    required
+                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-14 pr-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
+                    value={formData.name}
+                    onChange={e => setFormData({...formData, name: e.target.value})}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <input 
+                    type="number" 
+                    placeholder="Age"
+                    required
+                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
+                    value={formData.age}
+                    onChange={e => setFormData({...formData, age: e.target.value})}
+                  />
+                  <select 
+                    required
+                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
+                    value={formData.gender}
+                    onChange={e => setFormData({...formData, gender: e.target.value})}
+                  >
+                    <option value="">Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </>
+            )}
+            <div className="relative">
+              <Mail className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
+              <input 
+                type="email" 
+                placeholder="Email Address"
+                required
+                className="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-14 pr-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
+                value={formData.email}
+                onChange={e => setFormData({...formData, email: e.target.value})}
+              />
+            </div>
+            <div className="relative">
+              <Lock className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
+              <input 
+                type="password" 
+                placeholder="Password"
+                required
+                className="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-14 pr-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all"
+                value={formData.password}
+                onChange={e => setFormData({...formData, password: e.target.value})}
+              />
+            </div>
+
+            <button 
+              type="submit"
+              disabled={loading}
+              className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-4 rounded-2xl shadow-xl shadow-brand-200 transition-all flex items-center justify-center gap-2"
+            >
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (isLogin ? 'Log In' : 'Sign Up')}
+            </button>
+          </form>
+
+          <div className="mt-8 space-y-6">
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-100"></div>
+              </div>
+              <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
+                <span className="bg-white px-4 text-slate-400">Or continue with</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <button 
+                onClick={() => alert('Social login integration requires API credentials. Please configure GOOGLE_CLIENT_ID in .env')}
+                className="flex items-center justify-center py-3 border border-slate-100 rounded-2xl hover:bg-slate-50 transition-colors"
+              >
+                <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
+              </button>
+              <button 
+                onClick={() => alert('Social login integration requires API credentials. Please configure FACEBOOK_CLIENT_ID in .env')}
+                className="flex items-center justify-center py-3 border border-slate-100 rounded-2xl hover:bg-slate-50 transition-colors"
+              >
+                <img src="https://www.svgrepo.com/show/475647/facebook-color.svg" className="w-5 h-5" alt="Facebook" />
+              </button>
+              <button 
+                onClick={() => alert('Social login integration requires API credentials. Please configure TWITTER_CLIENT_ID in .env')}
+                className="flex items-center justify-center py-3 border border-slate-100 rounded-2xl hover:bg-slate-50 transition-colors"
+              >
+                <img src="https://www.svgrepo.com/show/475689/twitter-color.svg" className="w-5 h-5" alt="Twitter" />
+              </button>
+            </div>
+
+            <div className="text-center">
+              <button 
+                onClick={() => setIsLogin(!isLogin)}
+                className="text-sm font-medium text-slate-500 hover:text-brand-600 transition-colors"
+              >
+                {isLogin ? "Don't have an account? Sign Up" : "Already have an account? Log In"}
+              </button>
+            </div>
+          </div>
+          
+          <button 
+            onClick={onClose}
+            className="absolute top-6 right-6 text-slate-300 hover:text-slate-500 transition-colors"
+          >
+            <Plus className="w-6 h-6 rotate-45" />
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default function App() {
+  const [user, setUser] = useState<UserData | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('healthlm_token'));
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [selectedArea, setSelectedArea] = useState('');
+  const [selectedSpec, setSelectedSpec] = useState('');
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [doctorBookings, setDoctorBookings] = useState<Record<string, number>>({});
+
+  // Deterministic doctor generation based on selection
+  const availableDoctors = React.useMemo(() => {
+    if (!selectedSpec || !selectedRegion || !selectedArea) return [];
+    
+    const doctors: Doctor[] = [];
+    const seed = (selectedSpec.length + selectedRegion.length + selectedArea.length);
+    
+    for (let i = 0; i < 5; i++) {
+      const firstName = FIRST_NAMES[(seed + i) % FIRST_NAMES.length];
+      const lastName = DOCTOR_NAMES[(seed * (i + 1)) % DOCTOR_NAMES.length];
+      const degree = DEGREES[(seed + i) % DEGREES.length];
+      const day = DAYS[(seed + i) % DAYS.length];
+      const startHour = 9 + (i % 4);
+      const endHour = startHour + 4;
+      
+      doctors.push({
+        id: `doc-${selectedSpec}-${selectedRegion}-${selectedArea}-${i}`,
+        name: `Dr. ${firstName} ${lastName}`,
+        degree: degree,
+        cv: `Specialist in ${selectedSpec} with over ${10 + i} years of clinical experience in advanced healthcare.`,
+        timings: `${startHour}:00 AM - ${endHour}:00 PM`,
+        day: day,
+        location: `${selectedArea}, ${selectedRegion}`,
+        address: `${100 + i}, Health Plaza, ${selectedArea}, ${selectedRegion}`,
+        fee: `â‚¹${500 + (i * 100)}`,
+        bookingLimit: 3 // Each doctor can take 3 bookings
+      });
+    }
+    return doctors;
+  }, [selectedSpec, selectedRegion, selectedArea]);
+
+  const [formData, setFormData] = useState({
+    patientName: '',
+    age: '',
+    gender: '',
+    diseaseDescription: '',
+    date: '',
+    time: '',
+    paymentMethod: '',
+    doctor: ''
+  });
+
+  // Auth & Data Fetching
+  useEffect(() => {
+    if (token) {
+      fetchUser();
+      fetchAppointments();
+    }
+  }, [token]);
+
+  // Pre-fill form when user logs in
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        patientName: user.name,
+        age: user.age.toString(),
+        gender: user.gender
+      }));
+    }
+  }, [user]);
+
+  const fetchUser = async () => {
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUser(data);
+      } else {
+        handleLogout();
+      }
+    } catch (err) {
+      console.error('Failed to fetch user');
+    }
+  };
+
+  const fetchAppointments = async () => {
+    try {
+      const response = await fetch('/api/appointments', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAppointments(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch appointments');
+    }
+  };
+
+  const handleAuthSuccess = (userData: UserData, userToken: string) => {
+    setUser(userData);
+    setToken(userToken);
+    localStorage.setItem('healthlm_token', userToken);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('healthlm_token');
+    setAppointments([]);
+    setFormData({
+      patientName: '',
+      age: '',
+      gender: '',
+      diseaseDescription: '',
+      date: '',
+      time: '',
+      paymentMethod: '',
+      doctor: ''
+    });
+  };
+
+  // Sync form doctor with selection
+  React.useEffect(() => {
+    if (selectedDoctor) {
+      setFormData(prev => ({ ...prev, doctor: selectedDoctor.name }));
+    }
+  }, [selectedDoctor]);
+
+  const handleBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+
+    const doctorName = selectedDoctor ? selectedDoctor.name : formData.doctor;
+    if (!formData.patientName || !doctorName) {
+      alert('Please fill in all required fields and select a doctor.');
+      return;
+    }
+
+    if (selectedDoctor && (doctorBookings[selectedDoctor.id] || 0) >= selectedDoctor.bookingLimit) {
+      alert('This doctor is already fully booked. Please select another doctor.');
+      return;
+    }
+
+    const fee = selectedDoctor ? selectedDoctor.fee : '$100';
+    
+    const newAppointment: Appointment = {
+      id: Math.random().toString(36).substr(2, 9),
+      patient: formData.patientName,
+      doctor: doctorName,
+      date: formData.date,
+      time: formData.time,
+      fee: fee,
+      location: selectedDoctor ? selectedDoctor.address : 'Main Clinic',
+      status: 'Pending'
+    };
+
+    try {
+      const response = await fetch('/api/appointments', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(newAppointment)
+      });
+
+      if (response.ok) {
+        // Update bookings count locally
+        if (selectedDoctor) {
+          setDoctorBookings(prev => ({
+            ...prev,
+            [selectedDoctor.id]: (prev[selectedDoctor.id] || 0) + 1
+          }));
+        }
+
+        setAppointments([newAppointment, ...appointments]);
+        
+        // Reset all data to default
+        setFormData({
+          patientName: user?.name || '',
+          age: user?.age.toString() || '',
+          gender: user?.gender || '',
+          diseaseDescription: '',
+          date: '',
+          time: '',
+          paymentMethod: '',
+          doctor: ''
+        });
+        setSelectedSpec('');
+        setSelectedRegion('');
+        setSelectedArea('');
+        setSelectedDoctor(null);
+        
+        alert('Appointment Booked Successfully!');
+      } else {
+        alert('Failed to save appointment. Please try again.');
+      }
+    } catch (err) {
+      alert('Connection error. Please try again.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white font-sans text-slate-900">
+      {/* 1. Top Section */}
+      <header className="relative px-6 py-12 md:px-12 lg:px-24 overflow-hidden">
+        {/* Decorative background elements */}
+        <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-[600px] h-[600px] bg-brand-50 rounded-full blur-3xl opacity-50 -z-10" />
+        <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/4 w-[400px] h-[400px] bg-blue-50 rounded-full blur-3xl opacity-50 -z-10" />
+
+        <div className="flex items-center justify-between mb-16">
+          <div className="flex items-center gap-2 text-brand-600 font-display font-bold text-2xl">
+            <div className="bg-brand-600 p-1.5 rounded-lg">
+              <Plus className="w-6 h-6 text-white" />
+            </div>
+            <span>HealthLm</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <nav className="hidden md:flex gap-8 text-sm font-medium text-slate-500">
+              <a href="#" className="hover:text-brand-600 transition-colors">Find Doctors</a>
+              <a href="#" className="hover:text-brand-600 transition-colors">Specializations</a>
+              <a href="#" className="hover
